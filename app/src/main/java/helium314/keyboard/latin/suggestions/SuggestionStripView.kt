@@ -10,6 +10,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.content.SharedPreferences.OnSharedPreferenceChangeListener
 import android.graphics.Color
+import android.graphics.PorterDuff
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
@@ -55,6 +56,8 @@ import helium314.keyboard.latin.utils.removeFirst
 import helium314.keyboard.latin.utils.removePinnedKey
 import helium314.keyboard.latin.utils.setToolbarButtonActivatedState
 import helium314.keyboard.latin.utils.setToolbarButtonsActivatedStateOnPrefChange
+import helium314.keyboard.latin.voiceinput.VoiceInputManager
+import helium314.keyboard.latin.voiceinput.VoiceInputState
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
 import kotlin.math.min
@@ -501,13 +504,24 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
 
     fun updateVoiceKey() {
         val show = Settings.getValues().mShowsVoiceInputKey
-        (toolbar.findViewWithTag<View>(ToolbarKey.VOICE) as? ImageButton)?.let {
-            it.isVisible = show
-            setToolbarButtonActivatedState(it)
-        }
-        (pinnedKeys.findViewWithTag<View>(ToolbarKey.VOICE) as? ImageButton)?.let {
-            it.isVisible = show
-            setToolbarButtonActivatedState(it)
+        val voiceState = VoiceInputManager.getInstance().state
+        val colors = Settings.getValues().mColors
+        for (group in listOf(toolbar, pinnedKeys)) {
+            (group.findViewWithTag<View>(ToolbarKey.VOICE) as? ImageButton)?.let {
+                it.isVisible = show
+                setToolbarButtonActivatedState(it)
+                // mirrors KeyboardView.onDrawKeyTopVisuals/setKeyIconColor for the same key on the main keyboard row
+                val icon = when (voiceState) {
+                    VoiceInputState.RECORDING -> context.getDrawable(R.drawable.sym_keyboard_voice_recording)
+                    VoiceInputState.TRANSCRIBING -> context.getDrawable(R.drawable.ic_close)
+                    VoiceInputState.IDLE -> KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.VOICE.name, context)
+                }
+                it.setImageDrawable(icon)
+                if (voiceState == VoiceInputState.RECORDING)
+                    icon?.setColorFilter(Color.RED, PorterDuff.Mode.SRC_IN) // fixed red regardless of theme, matching the main keyboard key
+                else
+                    colors.setColor(it, ColorType.TOOL_BAR_KEY)
+            }
         }
     }
 
