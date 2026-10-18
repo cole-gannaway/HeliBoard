@@ -43,9 +43,9 @@ class VoiceInputManager private constructor() {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
 
     private val httpClient = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .writeTimeout(60, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .writeTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(3, TimeUnit.SECONDS)
         .build()
 
     // written from a background dispatcher (see stopRecordingAndTranscribe) and read from the main thread
