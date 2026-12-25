@@ -67,9 +67,10 @@ public class KeyboardView extends View {
     private final Rect mKeyBackgroundPadding = new Rect();
     private static final float KET_TEXT_SHADOW_RADIUS_DISABLED = -1.0f;
     private final Colors mColors;
-    // lazily loaded overrides for the voice input key while recording/transcribing, see onDrawKeyTopVisuals
+    // lazily loaded overrides for the voice input key while recording/transcribing/erroring, see onDrawKeyTopVisuals
     private Drawable mVoiceRecordingIcon;
     private Drawable mVoiceCancelIcon;
+    private Drawable mVoiceErrorIcon;
     private float mKeyScaleForText;
     protected float mFontSizeMultiplier;
     protected float mHintFontSizeMultiplier;
@@ -402,6 +403,11 @@ public class KeyboardView extends View {
                 if (mVoiceCancelIcon == null)
                     mVoiceCancelIcon = getContext().getDrawable(R.drawable.ic_close);
                 icon = mVoiceCancelIcon;
+                if (icon != null) icon.setAlpha(params.mAnimAlpha);
+            } else if (voiceState == VoiceInputState.ERROR) {
+                if (mVoiceErrorIcon == null)
+                    mVoiceErrorIcon = getContext().getDrawable(R.drawable.ic_redo);
+                icon = mVoiceErrorIcon;
                 if (icon != null) icon.setAlpha(params.mAnimAlpha);
             }
         }

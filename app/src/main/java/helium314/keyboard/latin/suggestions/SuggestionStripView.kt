@@ -514,6 +514,7 @@ class SuggestionStripView(context: Context, attrs: AttributeSet?, defStyle: Int)
                 val icon = when (voiceState) {
                     VoiceInputState.RECORDING -> context.getDrawable(R.drawable.sym_keyboard_voice_recording)
                     VoiceInputState.TRANSCRIBING -> context.getDrawable(R.drawable.ic_close)
+                    VoiceInputState.ERROR -> context.getDrawable(R.drawable.ic_redo)
                     VoiceInputState.IDLE -> KeyboardIconsSet.instance.getNewDrawable(ToolbarKey.VOICE.name, context)
                 }
                 it.setImageDrawable(icon)

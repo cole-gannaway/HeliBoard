@@ -79,11 +79,16 @@ import helium314.keyboard.latin.utils.SubtypeLocaleUtils;
 import helium314.keyboard.latin.utils.SubtypeSettings;
 import helium314.keyboard.latin.utils.SubtypeState;
 import helium314.keyboard.latin.utils.ToolbarMode;
+import helium314.keyboard.latin.voiceinput.NoEndpointConfiguredException;
+import helium314.keyboard.latin.voiceinput.TranscriptionHttpException;
+import helium314.keyboard.latin.voiceinput.TranscriptionNetworkException;
+import helium314.keyboard.latin.voiceinput.TranscriptionResponseException;
 import helium314.keyboard.latin.voiceinput.VoiceInputManager;
 import helium314.keyboard.latin.voiceinput.VoiceInputPermissionActivity;
 import helium314.keyboard.latin.voiceinput.VoiceInputState;
 import helium314.keyboard.settings.SettingsActivity2;
 import kotlin.Unit;
+import kotlin.jvm.functions.Function1;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -496,6 +501,10 @@ public class LatinIME extends InputMethodService implements
         mRichImm = RichInputMethodManager.getInstance();
         AudioAndHapticFeedbackManager.init(this);
         VoiceInputManager.init(this);
+        VoiceInputManager.getInstance().setOnAutoDiscard(() -> {
+            refreshVoiceInputKeyVisuals();
+            return Unit.INSTANCE;
+        });
         AccessibilityUtils.init(this);
         mStatsUtilsManager.onCreate(this, mDictionaryFacilitator);
         mDisplayContext = KtxKt.getDisplayContext(this);
@@ -945,6 +954,7 @@ public class LatinIME extends InputMethodService implements
         Log.i(TAG, "onFinishInput");
 
         mDictionaryFacilitator.onFinishInput();
+        VoiceInputManager.getInstance().discardFailedRecording();
         closeMainKeyboard();
     }
 
@@ -1262,11 +1272,22 @@ public class LatinIME extends InputMethodService implements
      * Handles a {@link KeyCode#VOICE_INPUT} event. Tapping while idle starts a recording (after
      * ensuring the RECORD_AUDIO permission is granted), tapping again stops it and sends the
      * result off for transcription, committing the returned text once it arrives. Tapping while
-     * a transcription request is in flight cancels it.
+     * a transcription request is in flight cancels it. Tapping while a previous attempt's error
+     * is showing retries that same recording instead of starting a new one.
      */
     private void handleVoiceInput() {
         final VoiceInputManager voiceInputManager = VoiceInputManager.getInstance();
         final VoiceInputState state = voiceInputManager.getState();
+        final Function1<String, Unit> onSuccess = text -> {
+            onTextInput(text);
+            refreshVoiceInputKeyVisuals();
+            return Unit.INSTANCE;
+        };
+        final Function1<Throwable, Unit> onFailure = error -> {
+            mKeyboardSwitcher.showToast(getVoiceInputErrorMessage(error), false);
+            refreshVoiceInputKeyVisuals();
+            return Unit.INSTANCE;
+        };
         if (state == VoiceInputState.IDLE) {
             if (!voiceInputManager.hasRecordAudioPermission()) {
                 final Intent intent = new Intent(this, VoiceInputPermissionActivity.class);
@@ -1276,21 +1297,28 @@ public class LatinIME extends InputMethodService implements
             }
             voiceInputManager.startRecording();
         } else if (state == VoiceInputState.RECORDING) {
-            voiceInputManager.stopRecordingAndTranscribe(
-                    text -> {
-                        onTextInput(text);
-                        refreshVoiceInputKeyVisuals();
-                        return Unit.INSTANCE;
-                    },
-                    error -> {
-                        mKeyboardSwitcher.showToast(getString(R.string.voice_input_transcription_error), true);
-                        refreshVoiceInputKeyVisuals();
-                        return Unit.INSTANCE;
-                    });
+            voiceInputManager.stopRecordingAndTranscribe(onSuccess, onFailure);
         } else if (state == VoiceInputState.TRANSCRIBING) {
             voiceInputManager.cancelTranscription();
+        } else if (state == VoiceInputState.ERROR) {
+            voiceInputManager.retryLastFailedTranscription(onSuccess, onFailure);
         }
         refreshVoiceInputKeyVisuals();
+    }
+
+    /** Maps a voice input transcription failure to a specific, user-readable message; always still logged in full where it's thrown. */
+    private String getVoiceInputErrorMessage(final Throwable error) {
+        if (error instanceof NoEndpointConfiguredException) {
+            return getString(R.string.voice_input_error_no_endpoint);
+        } else if (error instanceof TranscriptionNetworkException) {
+            return getString(R.string.voice_input_error_network);
+        } else if (error instanceof TranscriptionHttpException) {
+            return getString(R.string.voice_input_error_http, ((TranscriptionHttpException) error).getCode());
+        } else if (error instanceof TranscriptionResponseException) {
+            return getString(R.string.voice_input_error_invalid_response);
+        } else {
+            return getString(R.string.voice_input_error_unknown, error.getMessage());
+        }
     }
 
     /** Redraws the voice input key (toolbar icon and/or main keyboard key, whichever is present) after a state change. */

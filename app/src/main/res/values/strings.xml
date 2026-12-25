@@ -959,7 +959,11 @@ New dictionary:
     <!-- Toast shown after the user denies the microphone permission -->
     <string name="voice_input_permission_denied">Microphone permission denied</string>
     <!-- Toast shown when recording upload or transcription fails -->
-    <string name="voice_input_transcription_error">Voice transcription failed</string>
+    <string name="voice_input_error_no_endpoint">No transcription endpoint configured</string>
+    <string name="voice_input_error_network">Network error, check your connection</string>
+    <string name="voice_input_error_http">Server error (HTTP %d)</string>
+    <string name="voice_input_error_invalid_response">Server returned an unexpected response</string>
+    <string name="voice_input_error_unknown">Voice transcription failed: %s</string>
     <!-- Title of the settings for adjusting the language swipe gesture distance -->
     <string name="prefs_language_swipe_distance">Switch language swipe distance</string>
     <!-- Title of the setting to customize toolbar key codes -->
